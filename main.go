@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	PORT int16 = 8080
+	PORT string = ":8080"
 )
 
 type apiConfig struct {
@@ -24,20 +24,20 @@ func main() {
 
 	mux.Handle("/app", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
 	mux.Handle("/assets/", files)
-	mux.HandleFunc("/healthz", CheckHealth)
-	mux.HandleFunc("/metrics", apiCfg.getfileServerHits)
+	mux.HandleFunc("/healthz", healthHandler)
+	mux.HandleFunc("/metrics", apiCfg.metricsHandler)
 	mux.HandleFunc("/reset", apiCfg.reset)
 
-	log.Printf("Serving files from %s on port: %d\n", http.Dir("."), PORT)
+	log.Printf("Serving files from %s on port: %s\n", http.Dir("."), PORT)
 
 	s := http.Server{
-		Addr:    fmt.Sprintf(":%d", PORT),
+		Addr:    PORT,
 		Handler: mux,
 	}
 	log.Fatal(s.ListenAndServe())
 }
 
-func (cfg *apiConfig) getfileServerHits(w http.ResponseWriter, req *http.Request) {
+func (cfg *apiConfig) metricsHandler(w http.ResponseWriter, req *http.Request) {
 	count := cfg.FileServerHits.Load()
 
 	w.Header().Add("Content-Type", "text/plain; charset=utf-8")
@@ -45,8 +45,8 @@ func (cfg *apiConfig) getfileServerHits(w http.ResponseWriter, req *http.Request
 	fmt.Fprintf(w, "Hits: %d", count)
 }
 
-func CheckHealth(w http.ResponseWriter, req *http.Request) {
-	w.Header().Add("Content-Type", "text/plain; charset=utf-8")
+func healthHandler(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("OK"))
 }
@@ -54,7 +54,6 @@ func CheckHealth(w http.ResponseWriter, req *http.Request) {
 func (cfg *apiConfig) reset(w http.ResponseWriter, req *http.Request) {
 	cfg.FileServerHits.Swap(0)
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte{})
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
