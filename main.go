@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 )
 
@@ -14,5 +15,8 @@ func main() {
 		Addr:    fmt.Sprintf(":%d", PORT),
 	}
 
-	s.ListenAndServe()
+	mux.Handle("/", http.FileServer(http.Dir(".")))
+
+	log.Printf("Serving files from %s on port: %d\n", http.Dir("."), PORT)
+	log.Fatal(s.ListenAndServe())
 }
