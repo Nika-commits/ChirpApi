@@ -24,9 +24,9 @@ func main() {
 
 	mux.Handle("/app", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
 	mux.Handle("/assets/", files)
-	mux.HandleFunc("/healthz", healthHandler)
-	mux.HandleFunc("/metrics", apiCfg.metricsHandler)
-	mux.HandleFunc("/reset", apiCfg.reset)
+	mux.HandleFunc("GET /healthz", healthHandler)
+	mux.HandleFunc("GET /metrics", apiCfg.metricsHandler)
+	mux.HandleFunc("POST /reset", apiCfg.reset)
 
 	log.Printf("Serving files from %s on port: %s\n", http.Dir("."), PORT)
 
