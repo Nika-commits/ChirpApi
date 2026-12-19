@@ -17,7 +17,9 @@ import (
 )
 
 const (
-	PORT string = ":8080"
+	PORT           string = ":8080"
+	EnvDatabaseURL string = "DB_URL"
+	EnvPlatform    string = "PLATFORM"
 )
 
 var ProfaneWords = map[string]struct{}{
@@ -29,6 +31,7 @@ var ProfaneWords = map[string]struct{}{
 type apiConfig struct {
 	FileServerHits atomic.Int32
 	db             *database.Queries
+	Platform       string
 }
 
 type ValidationResponse struct {
@@ -41,11 +44,16 @@ type HandlerFunc func(http.ResponseWriter, *http.Request)
 
 func main() {
 	godotenv.Load()
-	dbUrl := os.Getenv("DB_URL")
+	dbUrl := os.Getenv(EnvDatabaseURL)
+	platform := os.Getenv(EnvPlatform)
 	db, err := sql.Open("postgres", dbUrl)
 
 	dbQueries := database.New(db)
-	apiCfg := apiConfig{db: dbQueries}
+	apiCfg := apiConfig{
+		db:       dbQueries,
+		Platform: platform,
+	}
+
 	if err != nil {
 		log.Fatal("Cannot connect to db", err)
 	}
@@ -148,7 +156,16 @@ func healthHandler(w http.ResponseWriter, req *http.Request) {
 }
 
 func (cfg *apiConfig) reset(w http.ResponseWriter, req *http.Request) {
-	cfg.FileServerHits.Swap(0)
+	if cfg.Platform != "dev" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
+	err := cfg.db.DeleteUsers(req.Context())
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }
 
