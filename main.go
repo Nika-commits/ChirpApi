@@ -1,12 +1,19 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
+	"time"
+
+	"github.com/Nika-commits/web-server/internal/database"
+	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
 )
 
 const (
@@ -21,6 +28,7 @@ var ProfaneWords = map[string]struct{}{
 
 type apiConfig struct {
 	FileServerHits atomic.Int32
+	db             *database.Queries
 }
 
 type ValidationResponse struct {
@@ -32,9 +40,17 @@ type ValidationResponse struct {
 type HandlerFunc func(http.ResponseWriter, *http.Request)
 
 func main() {
+	godotenv.Load()
+	dbUrl := os.Getenv("DB_URL")
+	db, err := sql.Open("postgres", dbUrl)
+
+	dbQueries := database.New(db)
+	apiCfg := apiConfig{db: dbQueries}
+	if err != nil {
+		log.Fatal("Cannot connect to db", err)
+	}
 	mux := http.NewServeMux()
 	files := http.FileServer(http.Dir("."))
-	apiCfg := apiConfig{}
 
 	mux.Handle("/app", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
 	mux.Handle("/app/assets/", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
@@ -44,44 +60,44 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", apiCfg.metricsHandler)
 	mux.HandleFunc("POST /admin/reset", apiCfg.reset)
 
-	log.Printf("Serving files from %s on port: %s\n", http.Dir("."), PORT)
+	mux.HandleFunc("POST /api/users", apiCfg.CreateUser)
 
-	s := http.Server{
+	log.Printf("Starting server on port %s\n", PORT)
+
+	server := http.Server{
 		Addr:    PORT,
 		Handler: mux,
 	}
-	log.Fatal(s.ListenAndServe())
+
+	log.Fatal(server.ListenAndServe())
 }
 
 func chirpValidatorHandler(w http.ResponseWriter, req *http.Request) {
-	type BodyMessage struct {
+	type ReqBody struct {
 		Body string `json:"body,omitempty"`
 	}
 
-	bodyMessage := BodyMessage{}
-	res := ValidationResponse{
-		Valid: true,
-	}
-
+	body := ReqBody{}
+	res := ValidationResponse{Valid: true}
 	status := http.StatusOK
-	deocdedMsg := json.NewDecoder(req.Body)
 
-	err := deocdedMsg.Decode(&bodyMessage)
+	deocdedMsg := json.NewDecoder(req.Body)
+	err := deocdedMsg.Decode(&body)
 	if err != nil {
 		res.Valid = false
 		res.Error = "Something went wrong"
 		status = http.StatusBadRequest
 	}
 
-	strArray := strings.Split(bodyMessage.Body, " ")
+	strArray := strings.Split(body.Body, " ")
 	for i, w := range strArray {
-		if _, exists := ProfaneWords[w]; exists {
+		if _, exists := ProfaneWords[strings.ToLower(w)]; exists {
 			strArray[i] = "****"
 		}
 	}
 
 	res.CleanedBody = strings.Join(strArray, " ")
-	if res.CleanedBody == "" {
+	if strings.TrimSpace(res.CleanedBody) == "" {
 		res.Error = "Invalid or empty chirp"
 		res.Valid = false
 		res.CleanedBody = ""
@@ -99,7 +115,6 @@ func chirpValidatorHandler(w http.ResponseWriter, req *http.Request) {
 	if err != nil {
 		res.Error = "Something went wrong"
 		res.Valid = false
-		status = http.StatusInternalServerError
 		res.CleanedBody = ""
 		status = http.StatusInternalServerError
 	}
@@ -142,4 +157,64 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 		cfg.FileServerHits.Add(1)
 		next.ServeHTTP(w, r)
 	})
+}
+
+type CreateUserRequest struct {
+	Email string `json:"email,omitempty"`
+}
+
+type ErrorResponse struct {
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+}
+
+type CreateUserResponse struct {
+	UserId    string    `json:"user_id"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (cfg *apiConfig) CreateUser(w http.ResponseWriter, req *http.Request) {
+	var body CreateUserRequest
+
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.Email == "" {
+		res := ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Failed to validate the email",
+		}
+		EncodeAndRespond(w, res, http.StatusBadRequest)
+		return
+	}
+
+	user, err := cfg.db.CreateUser(req.Context(), body.Email)
+	if err != nil {
+		res := ErrorResponse{
+			Title:  "User Creation Failed",
+			Detail: "Failed to create user.",
+		}
+		EncodeAndRespond(w, res, http.StatusInternalServerError)
+		return
+	}
+
+	res := CreateUserResponse{
+		UserId:    user.ID.String(),
+		Email:     user.Email,
+		CreatedAt: time.Now().UTC().Truncate(time.Second),
+		UpdatedAt: time.Now().UTC().Truncate(time.Second),
+	}
+
+	EncodeAndRespond(w, res, http.StatusCreated)
+}
+
+func EncodeAndRespond(w http.ResponseWriter, payload any, code int) {
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		http.Error(w, "Unexpected Error Occured", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	w.Write(encoded)
 }
