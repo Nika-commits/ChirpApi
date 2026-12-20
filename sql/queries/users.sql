@@ -24,3 +24,16 @@ VALUES(
     $3
 )
 RETURNING *;
+
+-- name: GetUserFromRefreshToken :one
+SELECT users.* FROM users
+JOIN refresh_tokens
+on users.id = refresh_tokens.token
+where refresh_tokens.token = $1
+and refresh_tokens.revoked_at = NULL
+and refresh_tokens.expires_at > NOW();
+
+-- name: RevokeRefreshToken :exec
+UPDATE refresh_tokens
+SET revoked_at = NOW(), updated_at = NOW()
+WHERE token = $1;

@@ -89,3 +89,15 @@ func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 		UpdatedAt:    u.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}, http.StatusOK)
 }
+
+func (cfg *apiConfig) refreshTokenHandler(w http.ResponseWriter, req *http.Request) {
+	token, err := auth.GetBearerToken(req.Header)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Failed to get Bearer token",
+			Detail: "Empty or malformed bearer tokrn",
+		}, http.StatusBadRequest)
+		return
+	}
+
+}
