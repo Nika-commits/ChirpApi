@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Nika-commits/web-server/internal/auth"
 	"github.com/Nika-commits/web-server/internal/database"
 	"github.com/google/uuid"
 )
@@ -26,8 +27,7 @@ var ProfaneWords = map[string]struct{}{
 }
 
 type postChirpRequest struct {
-	Body   string    `json:"body,omitempty"`
-	UserId uuid.UUID `json:"user_id,omitempty"`
+	Body string `json:"body,omitempty"`
 }
 
 func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request) {
@@ -38,6 +38,24 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 			Title:  "Validation Error",
 			Detail: "Invalid Format",
 		}, http.StatusBadRequest)
+		return
+	}
+
+	token, err := auth.GetBearerToken(req.Header)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "Malformed Token",
+		}, http.StatusUnauthorized)
+		return
+	}
+
+	userId, err := auth.ValidateJWT(token, cfg.Secret)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "Must have a valid token",
+		}, http.StatusUnauthorized)
 		return
 	}
 
@@ -67,7 +85,7 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 
 	chirp, err := cfg.db.CreateChirp(req.Context(), database.CreateChirpParams{
 		Body:   cleanedBody,
-		UserID: body.UserId,
+		UserID: uuid.UUID(userId),
 	})
 
 	if err != nil {
