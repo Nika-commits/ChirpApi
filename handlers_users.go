@@ -14,10 +14,18 @@ type CreateUserRequest struct {
 	Password string `json:"password,omitempty"`
 }
 
+type LoginResponse struct {
+	UserId       string    `json:"id"`
+	Email        string    `json:"email"`
+	Token        string    `json:"token"`
+	RefreshToken string    `json:"refresh_token"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 type CreateUserResponse struct {
 	UserId    string    `json:"id"`
 	Email     string    `json:"email"`
-	Token     string    `json:"token"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

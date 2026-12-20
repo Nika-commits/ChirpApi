@@ -8,13 +8,18 @@ import (
 	"uuid"
 
 	"github.com/Nika-commits/web-server/internal/auth"
+	"github.com/Nika-commits/web-server/internal/database"
 )
 
 type LoginRequest struct {
-	Email     string `json:"email,omitempty"`
-	Password  string `json:"password,omitempty"`
-	ExpiresIn int    `json:"expires_in,omitempty"`
+	Email    string `json:"email,omitempty"`
+	Password string `json:"password,omitempty"`
 }
+
+const (
+	JwtExpirationTime          time.Duration = 1 * time.Hour       // 1 Hour sxpiration time
+	RefreshTokenExpirationTime time.Duration = 60 * 24 * time.Hour // 60 days expiration time
+)
 
 func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 	var body LoginRequest
@@ -52,17 +57,7 @@ func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	var expTime time.Duration
-	switch {
-	case body.ExpiresIn == 0:
-		expTime = 1 * time.Hour
-	case body.ExpiresIn > 3600:
-		expTime = 1 * time.Hour
-	default:
-		expTime = time.Duration(body.ExpiresIn) * time.Second
-	}
-
-	token, err := auth.MakeJWT(uuid.UUID(u.ID), cfg.Secret, expTime)
+	token, err := auth.MakeJWT(uuid.UUID(u.ID), cfg.Secret, JwtExpirationTime)
 	if err != nil {
 		EncodeAndRespond(w, ErrorResponse{
 			Title:  "Login Failed",
@@ -71,11 +66,26 @@ func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	EncodeAndRespond(w, CreateUserResponse{
-		UserId:    u.ID.String(),
-		Email:     u.Email,
-		CreatedAt: u.CreatedAt.Time.UTC().Truncate(time.Second),
-		UpdatedAt: u.UpdatedAt.Time.UTC().Truncate(time.Second),
-		Token:     token,
+	refreshToken := auth.MakeRefreshToken()
+	rt, err := cfg.db.CreateRefreshToken(req.Context(), database.CreateRefreshTokenParams{
+		Token:     refreshToken,
+		UserID:    u.ID,
+		ExpiresAt: time.Now().Add(RefreshTokenExpirationTime),
+	})
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Login Failed",
+			Detail: "Failed to create a refresh token.",
+		}, http.StatusInternalServerError)
+		return
+	}
+
+	EncodeAndRespond(w, LoginResponse{
+		UserId:       u.ID.String(),
+		Email:        u.Email,
+		Token:        token,
+		RefreshToken: rt.Token,
+		CreatedAt:    u.CreatedAt.Time.UTC().Truncate(time.Second),
+		UpdatedAt:    u.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}, http.StatusOK)
 }
