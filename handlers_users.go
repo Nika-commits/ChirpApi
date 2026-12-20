@@ -17,6 +17,7 @@ type CreateUserRequest struct {
 type CreateUserResponse struct {
 	UserId    string    `json:"id"`
 	Email     string    `json:"email"`
+	Token     string    `json:"token"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

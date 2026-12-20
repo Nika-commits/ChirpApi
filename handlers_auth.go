@@ -5,13 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/Nika-commits/web-server/internal/auth"
 )
 
 type LoginRequest struct {
-	Email    string `json:"email,omitempty"`
-	Password string `json:"password,omitempty"`
+	Email     string `json:"email,omitempty"`
+	Password  string `json:"password,omitempty"`
+	ExpiresIn int    `json:"expires_in,omitempty"`
 }
 
 func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
@@ -50,10 +52,30 @@ func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	var expTime time.Duration
+	switch {
+	case body.ExpiresIn == 0:
+		expTime = 1 * time.Hour
+	case body.ExpiresIn > 3600:
+		expTime = 1 * time.Hour
+	default:
+		expTime = time.Duration(body.ExpiresIn) * time.Second
+	}
+
+	token, err := auth.MakeJWT(uuid.UUID(u.ID), cfg.Secret, expTime)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Login Failed",
+			Detail: "Failed to create a JSON web token.",
+		}, http.StatusInternalServerError)
+		return
+	}
+
 	EncodeAndRespond(w, CreateUserResponse{
 		UserId:    u.ID.String(),
 		Email:     u.Email,
 		CreatedAt: u.CreatedAt.Time.UTC().Truncate(time.Second),
 		UpdatedAt: u.UpdatedAt.Time.UTC().Truncate(time.Second),
+		Token:     token,
 	}, http.StatusOK)
 }
