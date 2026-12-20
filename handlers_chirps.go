@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -109,4 +110,32 @@ func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Reques
 	}
 
 	EncodeAndRespond(w, res, http.StatusOK)
+}
+
+func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, req *http.Request) {
+	chirpId, err := uuid.Parse(req.PathValue("chirpId"))
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Invalid UUID",
+			Detail: "Please provide a valid uuid",
+		}, http.StatusBadRequest)
+		return
+	}
+
+	chirp, err := cfg.db.GetChirp(req.Context(), chirpId)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Not Found",
+			Detail: fmt.Sprintf("Chirp with id: %s does not exist", chirpId),
+		}, http.StatusNotFound)
+		return
+	}
+
+	EncodeAndRespond(w, ChirpResponse{
+		Id:        chirp.ID.String(),
+		Body:      chirp.Body,
+		UserId:    chirp.UserID.String(),
+		CreatedAt: chirp.UpdatedAt.Time.UTC().Truncate(time.Second),
+		UpdatedAt: chirp.UpdatedAt.Time.UTC().Truncate(time.Second),
+	}, http.StatusOK)
 }
