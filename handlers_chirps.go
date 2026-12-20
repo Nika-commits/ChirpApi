@@ -4,12 +4,18 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
+
+	"github.com/Nika-commits/web-server/internal/database"
+	"github.com/google/uuid"
 )
 
-type ValidationResponse struct {
-	Error       string `json:"error,omitempty"`
-	Valid       bool   `json:"valid"`
-	CleanedBody string `json:"cleaned_body,omitempty"`
+type CreateChirpResponse struct {
+	Id        string    `json:"id,omitempty"`
+	Body      string    `json:"body,omitempty"`
+	UserId    string    `json:"user_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 var ProfaneWords = map[string]struct{}{
@@ -19,21 +25,19 @@ var ProfaneWords = map[string]struct{}{
 }
 
 type postChirpRequest struct {
-	Body   string `json:"body,omitempty"`
-	UserId string `json:"user_id,omitempty"`
+	Body   string    `json:"body,omitempty"`
+	UserId uuid.UUID `json:"user_id,omitempty"`
 }
 
-func postChirpHandler(w http.ResponseWriter, req *http.Request) {
+func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request) {
 	body := postChirpRequest{}
-	res := ValidationResponse{Valid: true}
-	status := http.StatusOK
 
-	deocdedMsg := json.NewDecoder(req.Body)
-	err := deocdedMsg.Decode(&body)
-	if err != nil {
-		res.Valid = false
-		res.Error = "Something went wrong"
-		status = http.StatusBadRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Invalid Format",
+		}, http.StatusBadRequest)
+		return
 	}
 
 	strArray := strings.Split(body.Body, " ")
@@ -43,30 +47,41 @@ func postChirpHandler(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	res.CleanedBody = strings.Join(strArray, " ")
-	if strings.TrimSpace(res.CleanedBody) == "" {
-		res.Error = "Invalid or empty chirp"
-		res.Valid = false
-		res.CleanedBody = ""
-		status = http.StatusBadRequest
+	cleanedBody := strings.Join(strArray, " ")
+	if strings.TrimSpace(cleanedBody) == "" {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Invalid Format Recieved",
+		}, http.StatusBadRequest)
+		return
 	}
 
-	if len(res.CleanedBody) > 140 {
-		res.Error = "Chirp is too long"
-		res.Valid = false
-		res.CleanedBody = ""
-		status = http.StatusBadRequest
+	if len(cleanedBody) > 140 {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Invalid Format Recieved",
+		}, http.StatusBadRequest)
+		return
 	}
 
-	encodedRes, err := json.Marshal(res)
+	chirp, err := cfg.db.CreateChirp(req.Context(), database.CreateChirpParams{
+		Body:   cleanedBody,
+		UserID: body.UserId,
+	})
+
 	if err != nil {
-		res.Error = "Something went wrong"
-		res.Valid = false
-		res.CleanedBody = ""
-		status = http.StatusInternalServerError
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Internal Server Error",
+			Detail: err.Error(),
+		}, http.StatusInternalServerError)
+		return
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	w.Write(encodedRes)
+	res := CreateChirpResponse{
+		Id:        chirp.ID.String(),
+		Body:      chirp.Body,
+		UserId:    chirp.UserID.String(),
+		CreatedAt: chirp.CreatedAt.Time.UTC().Truncate(time.Second),
+		UpdatedAt: chirp.UpdatedAt.Time.UTC().Truncate(time.Second),
+	}
+	EncodeAndRespond(w, res, http.StatusCreated)
 }

@@ -55,7 +55,7 @@ func main() {
 	mux.HandleFunc("POST /admin/reset", apiCfg.reset)
 
 	mux.HandleFunc("POST /api/users", apiCfg.CreateUser)
-	mux.HandleFunc("POST /api/chirps", postChirpHandler)
+	mux.HandleFunc("POST /api/chirps", apiCfg.postChirpHandler)
 
 	log.Printf("Starting server on port %s\n", PORT)
 
