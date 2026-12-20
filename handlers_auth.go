@@ -16,6 +16,10 @@ type LoginRequest struct {
 	Password string `json:"password,omitempty"`
 }
 
+type refreshTokenResponse struct {
+	Token string `json:"token"`
+}
+
 const (
 	JwtExpirationTime          time.Duration = 1 * time.Hour       // 1 Hour sxpiration time
 	RefreshTokenExpirationTime time.Duration = 60 * 24 * time.Hour // 60 days expiration time
@@ -99,5 +103,46 @@ func (cfg *apiConfig) refreshTokenHandler(w http.ResponseWriter, req *http.Reque
 		}, http.StatusBadRequest)
 		return
 	}
+	user, err := cfg.db.GetUserFromRefreshToken(req.Context(), token)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Expired or Invalid Token",
+			Detail: err.Error(),
+		}, http.StatusUnauthorized)
+		return
+	}
 
+	newJwtToken, err := auth.MakeJWT(uuid.UUID(user.ID), cfg.Secret, JwtExpirationTime)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Failed to create new JWT",
+			Detail: "Failed to issue a new JWT token",
+		}, http.StatusInternalServerError)
+		return
+	}
+
+	EncodeAndRespond(w, refreshTokenResponse{
+		Token: newJwtToken,
+	}, http.StatusOK)
+}
+
+func (cfg *apiConfig) revokeAccessTokenHandler(w http.ResponseWriter, req *http.Request) {
+	refreshToken, err := auth.GetBearerToken(req.Header)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Invalid Token",
+			Detail: "Empty or malformed refresh token",
+		}, http.StatusBadRequest)
+		return
+	}
+
+	err = cfg.db.RevokeRefreshToken(req.Context(), refreshToken)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Invalid Token",
+			Detail: "Invalid token",
+		}, http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

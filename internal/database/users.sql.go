@@ -84,9 +84,9 @@ func (q *Queries) DeleteUsers(ctx context.Context) error {
 const getUserFromRefreshToken = `-- name: GetUserFromRefreshToken :one
 SELECT users.id, users.email, users.created_at, users.updated_at, users.hashed_password FROM users
 JOIN refresh_tokens
-on users.id = refresh_tokens.token
+on users.id = refresh_tokens.user_id
 where refresh_tokens.token = $1
-and refresh_tokens.revoked_at = NULL
+and refresh_tokens.revoked_at IS NULL
 and refresh_tokens.expires_at > NOW()
 `
 
