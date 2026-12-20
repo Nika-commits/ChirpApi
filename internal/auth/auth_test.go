@@ -76,3 +76,8 @@ func TestGetBearerTokenWrongScheme(t *testing.T) {
 	_, err := GetBearerToken(headers)
 	assert.Error(t, err)
 }
+
+func TestRefreshTokenGeneration(t *testing.T) {
+	token := MakeRefreshToken()
+	assert.NotEqual(t, token, "")
+}
