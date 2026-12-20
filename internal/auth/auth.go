@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"errors"
+	"net/http"
+	"strings"
 	"time"
 	"uuid"
 
@@ -56,4 +59,23 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 	}
 
 	return uid, err
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	h := headers.Get("Authorization")
+	if h == "" {
+		return "", errors.New("authorization header not found")
+	}
+
+	token, ok := strings.CutPrefix(h, "Bearer ")
+	if !ok {
+		return "", errors.New("authorization header must start with 'Bearer '")
+	}
+
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", errors.New("bearer token is empty")
+	}
+
+	return token, nil
 }
