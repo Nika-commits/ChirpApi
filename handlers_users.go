@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/Nika-commits/web-server/internal/auth"
+	"github.com/Nika-commits/web-server/internal/database"
 )
 
 type CreateUserRequest struct {
-	Email string `json:"email,omitempty"`
+	Email    string `json:"email,omitempty"`
+	Password string `json:"password,omitempty"`
 }
 
 type CreateUserResponse struct {
@@ -28,8 +32,21 @@ func (cfg *apiConfig) CreateUser(w http.ResponseWriter, req *http.Request) {
 		EncodeAndRespond(w, res, http.StatusBadRequest)
 		return
 	}
+	hashPass, err := auth.HashPassword(body.Password)
+	if err != nil {
+		res := ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Failed to validate the email",
+		}
+		EncodeAndRespond(w, res, http.StatusBadRequest)
+		return
+	}
 
-	user, err := cfg.db.CreateUser(req.Context(), body.Email)
+	user, err := cfg.db.CreateUser(req.Context(), database.CreateUserParams{
+		Email:          body.Email,
+		HashedPassword: hashPass,
+	})
+
 	if err != nil {
 		res := ErrorResponse{
 			Title:  "User Creation Failed",
