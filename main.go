@@ -56,6 +56,7 @@ func main() {
 
 	mux.HandleFunc("POST /api/users", apiCfg.CreateUser)
 	mux.HandleFunc("POST /api/chirps", apiCfg.postChirpHandler)
+	mux.HandleFunc("GET /api/chirps", apiCfg.getAllChipsHandler)
 
 	log.Printf("Starting server on port %s\n", PORT)
 

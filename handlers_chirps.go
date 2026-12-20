@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type CreateChirpResponse struct {
+type ChirpResponse struct {
 	Id        string    `json:"id,omitempty"`
 	Body      string    `json:"body,omitempty"`
 	UserId    string    `json:"user_id,omitempty"`
@@ -76,7 +76,7 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 		}, http.StatusInternalServerError)
 		return
 	}
-	res := CreateChirpResponse{
+	res := ChirpResponse{
 		Id:        chirp.ID.String(),
 		Body:      chirp.Body,
 		UserId:    chirp.UserID.String(),
@@ -84,4 +84,29 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 		UpdatedAt: chirp.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}
 	EncodeAndRespond(w, res, http.StatusCreated)
+}
+
+func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Request) {
+	chirps, err := cfg.db.GetAllChirps(req.Context())
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Error Occured",
+			Detail: err.Error(),
+		}, http.StatusInternalServerError)
+		return
+	}
+
+	res := []ChirpResponse{}
+
+	for _, c := range chirps {
+		res = append(res, ChirpResponse{
+			Id:        c.ID.String(),
+			Body:      c.Body,
+			UserId:    c.UserID.String(),
+			CreatedAt: c.CreatedAt.Time.UTC().Truncate(time.Second),
+			UpdatedAt: c.UpdatedAt.Time.UTC().Truncate(time.Second),
+		})
+	}
+
+	EncodeAndRespond(w, res, http.StatusOK)
 }
