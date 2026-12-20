@@ -18,12 +18,13 @@ var ProfaneWords = map[string]struct{}{
 	"fornax":    {},
 }
 
-func chirpValidatorHandler(w http.ResponseWriter, req *http.Request) {
-	type ReqBody struct {
-		Body string `json:"body,omitempty"`
-	}
+type postChirpRequest struct {
+	Body   string `json:"body,omitempty"`
+	UserId string `json:"user_id,omitempty"`
+}
 
-	body := ReqBody{}
+func postChirpHandler(w http.ResponseWriter, req *http.Request) {
+	body := postChirpRequest{}
 	res := ValidationResponse{Valid: true}
 	status := http.StatusOK
 

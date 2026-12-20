@@ -50,12 +50,12 @@ func main() {
 	mux.Handle("/app", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
 	mux.Handle("/app/assets/", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(files)))
 	mux.HandleFunc("GET /api/healthz", healthHandler)
-	mux.HandleFunc("POST /api/validate_chirp", chirpValidatorHandler)
 
 	mux.HandleFunc("GET /admin/metrics", apiCfg.metricsHandler)
 	mux.HandleFunc("POST /admin/reset", apiCfg.reset)
 
 	mux.HandleFunc("POST /api/users", apiCfg.CreateUser)
+	mux.HandleFunc("POST /api/chirps", postChirpHandler)
 
 	log.Printf("Starting server on port %s\n", PORT)
 
