@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -110,6 +111,7 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Request) {
 	res := []ChirpResponse{}
 	userId := req.URL.Query().Get("author_id")
+	sortOrder := req.URL.Query().Get("sort")
 	if strings.TrimSpace(userId) != "" {
 		parsedUserId, err := uuid.Parse(userId)
 		if err != nil {
@@ -132,6 +134,7 @@ func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Reques
 			}, http.StatusInternalServerError)
 			return
 		}
+		sortChirps(chirps, sortOrder)
 		for _, c := range chirps {
 			res = append(res, ChirpResponse{
 				Id:        c.ID.String(),
@@ -154,6 +157,7 @@ func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Reques
 		return
 	}
 
+	sortChirps(chirps, sortOrder)
 	for _, c := range chirps {
 		res = append(res, ChirpResponse{
 			Id:        c.ID.String(),
@@ -163,8 +167,20 @@ func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Reques
 			UpdatedAt: c.UpdatedAt.Time.UTC().Truncate(time.Second),
 		})
 	}
-
 	EncodeAndRespond(w, res, http.StatusOK)
+}
+
+func sortChirps(chirps []database.Chirp, sortOrder string) {
+	switch sortOrder {
+	case "asc":
+		sort.Slice(chirps, func(i, j int) bool {
+			return chirps[i].CreatedAt.Time.Before(chirps[j].CreatedAt.Time)
+		})
+	case "desc":
+		sort.Slice(chirps, func(i, j int) bool {
+			return chirps[i].CreatedAt.Time.After(chirps[j].CreatedAt.Time)
+		})
+	}
 }
 
 func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, req *http.Request) {
