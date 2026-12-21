@@ -153,6 +153,23 @@ func (cfg *apiConfig) UpgradeUserToRedHandler(w http.ResponseWriter, req *http.R
 		return
 	}
 
+	polkaKey, err := auth.GetAPIKey(req.Header)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: err.Error(),
+		}, http.StatusUnauthorized)
+		return
+	}
+
+	if polkaKey != cfg.PolkaKey {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "unauthorized access",
+		}, http.StatusUnauthorized)
+		return
+	}
+
 	if body.Event != UserUpgradeEvent {
 		EncodeAndRespond(w, nil, http.StatusNoContent)
 		return

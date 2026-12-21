@@ -87,3 +87,17 @@ func MakeRefreshToken() string {
 	_, _ = rand.Read(token[:])
 	return hex.EncodeToString(token[:])
 }
+
+func GetAPIKey(headers http.Header) (string, error) {
+	key := headers.Get("Authorization")
+	if strings.TrimSpace(key) == "" {
+		return "", errors.New("authorization key not found")
+	}
+
+	token, ok := strings.CutPrefix(key, "ApiKey ")
+	if !ok {
+		return "", errors.New("Invalid Bearer format")
+	}
+
+	return token, nil
+}
