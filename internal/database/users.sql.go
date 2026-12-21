@@ -51,7 +51,7 @@ VALUES(
     NOW(),
     NOW()
 )
-RETURNING id, email, created_at, updated_at, hashed_password
+RETURNING id, email, created_at, updated_at, hashed_password, is_chirpy_red
 `
 
 type CreateUserParams struct {
@@ -68,6 +68,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
@@ -82,7 +83,7 @@ func (q *Queries) DeleteUsers(ctx context.Context) error {
 }
 
 const getUserFromRefreshToken = `-- name: GetUserFromRefreshToken :one
-SELECT users.id, users.email, users.created_at, users.updated_at, users.hashed_password FROM users
+SELECT users.id, users.email, users.created_at, users.updated_at, users.hashed_password, users.is_chirpy_red FROM users
 JOIN refresh_tokens
 on users.id = refresh_tokens.user_id
 where refresh_tokens.token = $1
@@ -99,6 +100,7 @@ func (q *Queries) GetUserFromRefreshToken(ctx context.Context, token string) (Us
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
@@ -115,7 +117,7 @@ func (q *Queries) RevokeRefreshToken(ctx context.Context, token string) error {
 }
 
 const searchUserByEmail = `-- name: SearchUserByEmail :one
-SELECT id, email, created_at, updated_at, hashed_password FROM users
+SELECT id, email, created_at, updated_at, hashed_password, is_chirpy_red FROM users
 WHERE email = $1
 `
 
@@ -128,6 +130,7 @@ func (q *Queries) SearchUserByEmail(ctx context.Context, email string) (User, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
@@ -139,7 +142,7 @@ email = $1,
 hashed_password = $2,
 updated_at = NOW()
 WHERE id = $3
-RETURNING id, email, created_at, updated_at, hashed_password
+RETURNING id, email, created_at, updated_at, hashed_password, is_chirpy_red
 `
 
 type UpdateUserEmailAndPasswordParams struct {
@@ -157,6 +160,7 @@ func (q *Queries) UpdateUserEmailAndPassword(ctx context.Context, arg UpdateUser
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }

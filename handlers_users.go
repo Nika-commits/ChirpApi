@@ -125,3 +125,7 @@ func (cfg *apiConfig) UpdateUserHandler(w http.ResponseWriter, req *http.Request
 		UpdatedAt: u.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}, http.StatusOK)
 }
+
+func (cfg *apiConfig) UpgradeUserToRedHandler(w http.ResponseWriter, req *http.Request) {
+
+}

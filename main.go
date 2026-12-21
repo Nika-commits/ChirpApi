@@ -70,6 +70,8 @@ func main() {
 	mux.HandleFunc("GET /api/chirps/{chirpId}", apiCfg.getChirpHandler)
 	mux.HandleFunc("DELETE /api/chirps/{chirpId}", apiCfg.deleteChirpHandler)
 
+	mux.HandleFunc("POST /api/polka/webhooks", apiCfg.UpgradeUserToRedHandler)
+
 	log.Printf("Starting server on port %s\n", PORT)
 
 	server := http.Server{
