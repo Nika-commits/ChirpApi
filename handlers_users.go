@@ -7,9 +7,10 @@ import (
 
 	"github.com/Nika-commits/web-server/internal/auth"
 	"github.com/Nika-commits/web-server/internal/database"
+	"github.com/google/uuid"
 )
 
-type CreateUserRequest struct {
+type CreateUpdateUserRequest struct {
 	Email    string `json:"email,omitempty"`
 	Password string `json:"password,omitempty"`
 }
@@ -31,7 +32,7 @@ type CreateUserResponse struct {
 }
 
 func (cfg *apiConfig) CreateUser(w http.ResponseWriter, req *http.Request) {
-	var body CreateUserRequest
+	var body CreateUpdateUserRequest
 
 	if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.Email == "" {
 		res := ErrorResponse{
@@ -73,4 +74,54 @@ func (cfg *apiConfig) CreateUser(w http.ResponseWriter, req *http.Request) {
 	}
 
 	EncodeAndRespond(w, res, http.StatusCreated)
+}
+
+func (cfg *apiConfig) UpdateUserHandler(w http.ResponseWriter, req *http.Request) {
+	token, err := auth.GetBearerToken(req.Header)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "Please use a valid token.",
+		}, http.StatusUnauthorized)
+		return
+	}
+
+	userId, err := auth.ValidateJWT(token, cfg.Secret)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorizef",
+			Detail: "You do not have access to this operation",
+		}, http.StatusUnauthorized)
+		return
+	}
+
+	var body CreateUpdateUserRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Please provide valid fields",
+		}, http.StatusBadRequest)
+		return
+	}
+
+	hashedPass, err := auth.HashPassword(body.Password)
+	u, err := cfg.db.UpdateUserEmailAndPassword(req.Context(), database.UpdateUserEmailAndPasswordParams{
+		Email:          body.Email,
+		HashedPassword: hashedPass,
+		ID:             uuid.UUID(userId),
+	})
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Server Error",
+			Detail: "Error updating user info.",
+		}, http.StatusInternalServerError)
+		return
+	}
+
+	EncodeAndRespond(w, CreateUserResponse{
+		UserId:    u.ID.String(),
+		Email:     u.Email,
+		CreatedAt: u.CreatedAt.Time.UTC().Truncate(time.Second),
+		UpdatedAt: u.UpdatedAt.Time.UTC().Truncate(time.Second),
+	}, http.StatusOK)
 }

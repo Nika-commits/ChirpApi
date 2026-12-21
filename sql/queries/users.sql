@@ -37,3 +37,12 @@ and refresh_tokens.expires_at > NOW();
 UPDATE refresh_tokens
 SET revoked_at = NOW(), updated_at = NOW()
 WHERE token = $1;
+
+-- name: UpdateUserEmailAndPassword :one
+UPDATE users
+SET
+email = $1,
+hashed_password = $2,
+updated_at = NOW()
+WHERE id = $3
+RETURNING *;
