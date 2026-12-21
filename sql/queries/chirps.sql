@@ -14,3 +14,8 @@ WHERE id = $1;
 -- name: DeleteChirpById :exec
 DELETE FROM chirps
 WHERE id = $1;
+
+-- name: GetChirpsByUser :many
+select * from chirps
+where user_id = $1
+ORDER BY created_at asc;

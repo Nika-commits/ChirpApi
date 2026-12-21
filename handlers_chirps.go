@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -106,6 +108,43 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, req *http.Request)
 }
 
 func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Request) {
+	res := []ChirpResponse{}
+	userId := req.URL.Query().Get("author_id")
+	if strings.TrimSpace(userId) != "" {
+		parsedUserId, err := uuid.Parse(userId)
+		if err != nil {
+			EncodeAndRespond(w, ErrorResponse{
+				Title:  "Validation Error",
+				Detail: "Invalid user Id",
+			}, http.StatusBadRequest)
+			return
+		}
+		chirps, err := cfg.db.GetChirpsByUser(req.Context(), parsedUserId)
+		if errors.Is(err, sql.ErrNoRows) {
+			EncodeAndRespond(w, res, http.StatusOK)
+			return
+		}
+
+		if err != nil {
+			EncodeAndRespond(w, ErrorResponse{
+				Title:  "Error fetching chirps",
+				Detail: "Please try again later",
+			}, http.StatusInternalServerError)
+			return
+		}
+		for _, c := range chirps {
+			res = append(res, ChirpResponse{
+				Id:        c.ID.String(),
+				Body:      c.Body,
+				UserId:    c.UserID.String(),
+				CreatedAt: c.CreatedAt.Time.UTC().Truncate(time.Second),
+				UpdatedAt: c.UpdatedAt.Time.UTC().Truncate(time.Second),
+			})
+		}
+		EncodeAndRespond(w, res, http.StatusOK)
+		return
+	}
+
 	chirps, err := cfg.db.GetAllChirps(req.Context())
 	if err != nil {
 		EncodeAndRespond(w, ErrorResponse{
@@ -114,8 +153,6 @@ func (cfg *apiConfig) getAllChipsHandler(w http.ResponseWriter, req *http.Reques
 		}, http.StatusInternalServerError)
 		return
 	}
-
-	res := []ChirpResponse{}
 
 	for _, c := range chirps {
 		res = append(res, ChirpResponse{
