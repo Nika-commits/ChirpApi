@@ -17,6 +17,7 @@ const (
 	EnvDatabaseURL string = "DB_URL"
 	EnvPlatform    string = "PLATFORM"
 	EnvSecret      string = "SECRET"
+	EnvPolkaKey    string = "POLKA_KEY"
 )
 
 type apiConfig struct {
@@ -24,6 +25,7 @@ type apiConfig struct {
 	db             *database.Queries
 	Platform       string
 	Secret         string
+	PolkaKey       string
 }
 
 type ErrorResponse struct {
@@ -36,6 +38,7 @@ func main() {
 	dbUrl := os.Getenv(EnvDatabaseURL)
 	platform := os.Getenv(EnvPlatform)
 	secret := os.Getenv(EnvSecret)
+	polkaKey := os.Getenv(EnvPolkaKey)
 	db, err := sql.Open("postgres", dbUrl)
 
 	dbQueries := database.New(db)
@@ -43,6 +46,7 @@ func main() {
 		db:       dbQueries,
 		Platform: platform,
 		Secret:   secret,
+		PolkaKey: polkaKey,
 	}
 
 	if err != nil {

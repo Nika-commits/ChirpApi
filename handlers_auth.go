@@ -89,6 +89,7 @@ func (cfg *apiConfig) loginHandler(w http.ResponseWriter, req *http.Request) {
 		Email:        u.Email,
 		Token:        token,
 		RefreshToken: rt.Token,
+		IsChirpyRed:  u.IsChirpyRed,
 		CreatedAt:    u.CreatedAt.Time.UTC().Truncate(time.Second),
 		UpdatedAt:    u.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}, http.StatusOK)
