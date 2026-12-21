@@ -146,3 +146,25 @@ func (cfg *apiConfig) revokeAccessTokenHandler(w http.ResponseWriter, req *http.
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (cfg *apiConfig) GetUserIdAfterValidation(w http.ResponseWriter, headers http.Header) (uuid.UUID, bool) {
+	bearerToken, err := auth.GetBearerToken(headers)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "Empty or malformed user token",
+		}, http.StatusUnauthorized)
+		return uuid.Nil(), false
+	}
+
+	userId, err := auth.ValidateJWT(bearerToken, cfg.Secret)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "Invalid token",
+		}, http.StatusUnauthorized)
+		return uuid.Nil(), false
+	}
+
+	return userId, true
+}

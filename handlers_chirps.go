@@ -157,3 +157,47 @@ func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, req *http.Request) 
 		UpdatedAt: chirp.UpdatedAt.Time.UTC().Truncate(time.Second),
 	}, http.StatusOK)
 }
+
+func (cfg *apiConfig) deleteChirpHandler(w http.ResponseWriter, req *http.Request) {
+	chirpId, err := uuid.Parse(req.PathValue("chirpId"))
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Validation Error",
+			Detail: "Invalid chirp Id",
+		}, http.StatusBadRequest)
+		return
+	}
+
+	userID, valid := cfg.GetUserIdAfterValidation(w, req.Header)
+	if !valid {
+		return
+	}
+
+	chirp, err := cfg.db.GetChirp(req.Context(), chirpId)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Not Found",
+			Detail: "Chirp with provided id not found",
+		}, http.StatusNotFound)
+		return
+	}
+
+	if chirp.UserID != uuid.UUID(userID) {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Unauthorized",
+			Detail: "You are not authorized to delete this chirp",
+		}, http.StatusForbidden)
+		return
+	}
+
+	err = cfg.db.DeleteChirpById(req.Context(), chirpId)
+	if err != nil {
+		EncodeAndRespond(w, ErrorResponse{
+			Title:  "Not Found",
+			Detail: "Chirp Not Found",
+		}, http.StatusNotFound)
+		return
+	}
+
+	EncodeAndRespond(w, nil, http.StatusNoContent)
+}

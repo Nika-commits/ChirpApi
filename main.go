@@ -68,6 +68,7 @@ func main() {
 	mux.HandleFunc("POST /api/chirps", apiCfg.postChirpHandler)
 	mux.HandleFunc("GET /api/chirps", apiCfg.getAllChipsHandler)
 	mux.HandleFunc("GET /api/chirps/{chirpId}", apiCfg.getChirpHandler)
+	mux.HandleFunc("DELETE /api/chirps/{chirpId}", apiCfg.deleteChirpHandler)
 
 	log.Printf("Starting server on port %s\n", PORT)
 
